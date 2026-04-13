@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jadwal Pelajaran Digital</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --break-color: #e74c3c;
+            --active-color: #27ae60;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: var(--primary-color);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        h1 { margin: 0; font-size: 1.5rem; }
+        .date-display { font-size: 0.9rem; opacity: 0.8; margin-top: 5px; }
+        .clock-display { font-size: 2rem; font-weight: bold; margin-top: 10px; font-family: monospace; }
+
+        /* Status Section */
+        .status-card {
+            padding: 20px;
+            background: var(--accent-color);
+            color: white;
+            text-align: center;
+            transition: background 0.3s;
+        }
+        
+        .status-card.is-recess { background: var(--break-color); }
+        .status-card.is-finished { background: var(--primary-color); }
+        .status-card.is-friday { background: #8e44ad; }
+
+        .current-activity { font-size: 1.8rem; font-weight: bold; margin-bottom: 10px; }
+        .current-teacher { font-size: 1.1rem; font-style: italic; margin-bottom: 10px; opacity: 0.9; }
+        .countdown { font-size: 1.2rem; background: rgba(0,0,0,0.2); padding: 5px 15px; border-radius: 20px; display: inline-block; }
+
+        /* Schedule List */
+        .schedule-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .schedule-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 1px solid #eee;
+            transition: background 0.2s;
+        }
+
+        .schedule-item:last-child { border-bottom: none; }
+
+        .schedule-item.active {
+            background-color: #e8f8f5;
+            border-left: 5px solid var(--active-color);
+        }
+
+        .schedule-item.past {
+            opacity: 0.5;
+            text-decoration: line-through;
+            color: #999;
+        }
+
+        .time-col { font-weight: bold; width: 100px; color: var(--primary-color); }
+        .subject-col { flex-grow: 1; padding-left: 15px; }
+        .teacher-col { text-align: right; font-size: 0.85rem; color: #666; display: none; } /* Hidden on mobile */
+        
+        .subject-name { font-weight: 600; display: block; }
+        .teacher-mobile { display: block; font-size: 0.8rem; color: #7f8c8d; margin-top: 2px; }
+
+        @media (min-width: 600px) {
+            .teacher-col { display: block; }
+            .teacher-mobile { display: none; }
+        }
+
+        .break-item {
+            background-color: #fdeaea;
+            color: var(--break-color);
+            font-weight: bold;
+            justify-content: center;
+        }
+
+        /* Footer Style */
+        .footer {
+            background-color: #f8f9fa;
+            text-align: center;
+            padding: 15px;
+            font-size: 0.85rem;
+            color: #7f8c8d;
+            border-top: 1px solid #eee;
+            margin-top: auto; /* Pushes footer to bottom */
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Jadwal Pelajaran Sekolah</h1>
+        <div class="date-display" id="dateText">Memuat tanggal...</div>
+        <div class="clock-display" id="clockText">00:00:00</div>
+    </header>
+
+    <div id="statusArea" class="status-card">
+        <div class="current-activity" id="activityText">Menunggu...</div>
+        <div class="current-teacher" id="teacherText"></div>
+        <div class="countdown" id="countdownText">--:--</div>
+    </div>
+
+    <ul class="schedule-list" id="scheduleContainer">
+        <!-- Jadwal akan di-generate oleh Javascript -->
+    </ul>
+
+    <!-- Footer Credit -->
+    <div class="footer">
+        Created by zacky alfirdaus
+    </div>
+</div>
+
+<script>
+    // --- DATA GURU ---
+    const teachers = {
+        "PJOK": "Muhammad Azham Dzulkifli, S.Pd",
+        "KMD": "Nur Hidayati S.Pd, M.Pd",
+        "Shorof": "Nailul Khoir S.Pd",
+        "Ilmu Faraidh": "Hayatun Nufus",
+        "Fisika": "Ika Jauharini, S.Si",
+        "BK": "Emma Juwita Sari S.Sos.I",
+        "Fiqih": "Nur Kholis S.Th.I, M.Ag",
+        "Qur'an Hadits": "Zakhiru Rahma Zaha, S.Hum M.Pd.I",
+        "Biologi": "Ir. Siti Muzayanah, M.Pd",
+        "Kimia": "Rifa'ul Ummah, S.Pd",
+        "MTK": "Siswi Dwi Wahyuni, S.Si",
+        "Bahasa Indonesia": "Wahidul Qohar, S.Pd",
+        "Bahasa Inggris": "Wan Aini Nur Adidatin S.Pd",
+        "Tahfidz": "Roisul Umam Firnanda Alfahmi, S.Pd",
+        "SBK": "Mukaromah, S.Pd.I",
+        "PKWU": "Nazihatul Adilah, S.Pd",
+        "Informatika": "Aqil Aziz, S.Pd.I",
+        "Nahwu": "Lathifatun Najah, S.Pd",
+        "Aqidah Akhlak": "Nur Hidayati S.Pd, M.Pd",
+        "PPKN": "-(Belum Ditemukan)",
+        "MTK Lanjutan": "Purwanto, S.Pd, M.Pd",
+        "Bahasa Arab": "Nur Fazlinawati, S.Ag",
+        "Sejarah Indonesia": "Titik Andriyani, S.Sos",
+        "SKI": "Yuliana, S.Ag",
+        "Upacara": "Seluruh Warga Sekolah",
+        "Istirahat": "-"
+    };
+
+    // --- DATA JADWAL PER HARI ---
+    const weeklySchedule = {
+        6: [ // Sabtu
+            "Upacara", "Shorof", "KMD", "PJOK", "PJOK", "Ilmu Faraidh", "Fisika", "BK"
+        ],
+        0: [ // Ahad
+            "Fiqih", "Fiqih", "Qur'an Hadits", "Qur'an Hadits", "Tahfidz", "Tahfidz", "Biologi", "Biologi"
+        ],
+        1: [ // Senin
+            "Kimia", "Kimia", "MTK", "MTK", "Bahasa Indonesia", "Bahasa Indonesia", "Bahasa Inggris", "Bahasa Inggris"
+        ],
+        2: [ // Selasa
+            "Tahfidz", "Tahfidz", "SBK", "PKWU", "Informatika", "Informatika", "Nahwu", "Fisika"
+        ],
+        3: [ // Rabu
+            "Aqidah Akhlak", "Aqidah Akhlak", "PPKN", "PPKN", "Tahfidz", "Tahfidz", "MTK Lanjutan", "MTK Lanjutan"
+        ],
+        4: [ // Kamis
+            "Bahasa Arab", "Bahasa Arab", "Sejarah Indonesia", "Sejarah Indonesia", "Informatika", "Informatika", "SKI", "SKI"
+        ],
+        5: [] // Jumat (Libur)
+    };
+
+    // --- KONFIGURASI WAKTU ---
+    const startHour = 7;
+    const periodDuration = 40;
+    const breakStartIndex = 4; 
+    
+    // --- REFERENSI ELEMEN DOM ---
+    const clockEl = document.getElementById('clockText');
+    const dateEl = document.getElementById('dateText');
+    const scheduleContainer = document.getElementById('scheduleContainer');
+    const statusArea = document.getElementById('statusArea');
+    const activityEl = document.getElementById('activityText');
+    const teacherEl = document.getElementById('teacherText');
+    const countdownEl = document.getElementById('countdownText');
+
+    // --- FUNGSI UTAMA ---
+
+    function updateClock() {
+        const now = new Date();
+        
+        // Update Tanggal
+        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        dateEl.textContent = now.toLocaleDateString('id-ID', options);
+
+        // Update Jam
+        clockEl.textContent = now.toLocaleTimeString('id-ID', { hour12: false });
+
+        checkSchedule(now);
+    }
+
+    function getTeacher(subject) {
+        return teachers[subject] || "Guru Belum Ditentukan";
+    }
+
+    function getMinutes(time) {
+        return time.getHours() * 60 + time.getMinutes();
+    }
+
+    function formatTimeDisplay(minutesFromMidnight) {
+        const h = Math.floor(minutesFromMidnight / 60);
+        const m = minutesFromMidnight % 60;
+        return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+    }
+
+    function checkSchedule(now) {
+        const day = now.getDay();
+        const currentMinutes = getMinutes(now);
+        const currentSeconds = now.getSeconds();
+
+        statusArea.className = 'status-card';
+
+        if (day === 5) {
+            activityEl.textContent = "Hari Jum'at - Libur Sekolah";
+            teacherEl.textContent = "";
+            countdownEl.textContent = "";
+            statusArea.classList.add('is-friday');
+            scheduleContainer.innerHTML = '<li style="text-align:center; padding:20px;">Tidak ada jadwal pelajaran hari ini.</li>';
+            return;
+        }
+
+        const todaySubjects = weeklySchedule[day];
+        
+        if (!todaySubjects || todaySubjects.length === 0) {
+            activityEl.textContent = "Tidak ada jadwal";
+            return;
+        }
+
+        let timeline = [];
+        let currentStart = startHour * 60; 
+
+        for (let i = 0; i < todaySubjects.length; i++) {
+            if (i === breakStartIndex) {
+                timeline.push({
+                    start: 580, 
+                    end: 600,   
+                    subject: "Istirahat",
+                    type: 'break'
+                });
+                currentStart = 600; 
+            }
+
+            const subject = todaySubjects[i];
+            timeline.push({
+                start: currentStart,
+                end: currentStart + periodDuration,
+                subject: subject,
+                type: 'lesson'
+            });
+            currentStart += periodDuration;
+        }
+
+        renderScheduleList(timeline, currentMinutes);
+
+        let status = null; 
+
+        if (currentMinutes < timeline[0].start) {
+            status = {
+                title: "Belum Masuk Sekolah",
+                teacher: "Menunggu bel masuk",
+                endTime: timeline[0].start,
+                type: "waiting"
+            };
+        } else if (currentMinutes >= timeline[timeline.length - 1].end) {
+            status = {
+                title: "Sekolah Sudah Selesai",
+                teacher: " Sampai jumpa besok",
+                endTime: null,
+                type: "finished"
+            };
+            statusArea.classList.add('is-finished');
+        } else {
+            const currentActivity = timeline.find(slot => currentMinutes >= slot.start && currentMinutes < slot.end);
+            
+            if (currentActivity) {
+                if (currentActivity.type === 'break') {
+                    status = {
+                        title: "ISTIRAHAT",
+                        teacher: "Silakan istirahat dan sholat",
+                        endTime: currentActivity.end,
+                        type: "break"
+                    };
+                    statusArea.classList.add('is-recess');
+                } else {
+                    status = {
+                        title: currentActivity.subject,
+                        teacher: getTeacher(currentActivity.subject),
+                        endTime: currentActivity.end,
+                        type: "lesson"
+                    };
+                    statusArea.classList.add('is-active'); 
+                }
+            } else {
+                status = {
+                    title: "Istirahat Antar Pelajaran",
+                    teacher: "Persiapan pelajaran berikutnya",
+                    endTime: timeline.find(t => t.start > currentMinutes).start,
+                    type: "break"
+                };
+            }
+        }
+
+        activityEl.textContent = status.title;
+        teacherEl.textContent = status.teacher;
+
+        if (status.endTime !== null) {
+            let diffMinutes = status.endTime - currentMinutes;
+            let diffSeconds = 60 - currentSeconds;
+            
+            if (diffSeconds === 60) { diffSeconds = 0; }
+            else { diffMinutes -= 1; }
+
+            if (diffMinutes < 0) diffMinutes = 0;
+
+            countdownEl.textContent = `Sisa waktu: ${diffMinutes} menit ${diffSeconds} detik`;
+        } else {
+            countdownEl.textContent = "";
+        }
+    }
+
+    function renderScheduleList(timeline, currentMinutes) {
+        scheduleContainer.innerHTML = ''; 
+
+        timeline.forEach((slot, index) => {
+            const li = document.createElement('li');
+            li.className = 'schedule-item';
+
+            if (currentMinutes >= slot.start && currentMinutes < slot.end) {
+                li.classList.add('active');
+            } else if (currentMinutes >= slot.end) {
+                li.classList.add('past');
+            }
+
+            if (slot.type === 'break') {
+                li.classList.add('break-item');
+                li.innerHTML = `
+                    <div class="time-col">${formatTimeDisplay(slot.start)} - ${formatTimeDisplay(slot.end)}</div>
+                    <div class="subject-col" style="text-align:center; width:100%;">${slot.subject}</div>
+                `;
+            } else {
+                const teacherName = getTeacher(slot.subject);
+                li.innerHTML = `
+                    <div class="time-col">${formatTimeDisplay(slot.start)} - ${formatTimeDisplay(slot.end)}</div>
+                    <div class="subject-col">
+                        <span class="subject-name">${index + 1}. ${slot.subject}</span>
+                        <span class="teacher-mobile">${teacherName}</span>
+                    </div>
+                    <div class="teacher-col">${teacherName}</div>
+                `;
+            }
+            scheduleContainer.appendChild(li);
+        });
+    }
+
+    setInterval(updateClock, 1000);
+    updateClock(); 
+
+</script>
+
+</body>
+</html>
